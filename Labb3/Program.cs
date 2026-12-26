@@ -14,8 +14,8 @@ namespace Labb3
             while (showMenu)
             {
                 Console.WriteLine("What do you wish to do?\n" +
-                    "[1] Get all students\n" +
-                    "[2] Get all students from a specific class\n" +
+                    "[1] Get all student names\n" +
+                    "[2] Get student names from a specific class\n" +
                     "[3] Add new students\n" +
                     "[4] Get staff information\n" +
                     "[5] Add new staff\n" +
@@ -29,7 +29,7 @@ namespace Labb3
                     switch (menuChoice)
                     {
                         case 1: //get all students
-                            GetAllStudents();
+                            GetAllStudentsNames();
                             break;
 
                         case 2: //get all students from a specific class
@@ -82,7 +82,7 @@ namespace Labb3
         //----------methods for case 1: get all students----------//
 
         // Method for getting all students and sorting them by first or last name
-        public static void GetAllStudents()
+        public static void GetAllStudentsNames()
         {
             string sortChoice = GetSortChoice(); //separate method to ask if they wish to sort on first or last name
 
@@ -245,11 +245,11 @@ namespace Labb3
                 .First(currentClass => currentClass.ClassId == classId);
             
             Console.Clear();
-            Console.WriteLine($"Students in class {chosenClass.ClassName}:\n");
+            Console.WriteLine($"Students in class {chosenClass.ClassName}, ordered by {sortChoice} name:\n");
 
             foreach (Student student in students)
             {
-                Console.WriteLine($"Students in class {chosenClass.ClassName}, ordered by {sortChoice} name:\n");
+                Console.WriteLine($"{student.FirstName} {student.LastName}");
             }
 
             Console.ReadKey();
@@ -472,6 +472,18 @@ namespace Labb3
 
 
         //----------methods for case 7: Show all student information----------//
+        //Visa information om alla studenter: Vilken klass varje student tillhör samt deras kurser och vilka betyg de har i varje kurs.
+
+        public static void ShowStudentInformation()
+        {
+
+        }
+
+
+
+
+
+
 
 
 
@@ -502,14 +514,6 @@ namespace Labb3
 
 
         //----------methods for case 9: Grade a student----------//
-
-
-
-
-
-
-
-
 
 
 
