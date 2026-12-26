@@ -56,6 +56,7 @@ namespace Labb3
                             break;
 
                         case 8: //Show all active courses
+                            ShowActiveCourses();
                             break;
 
                         case 9: //Grade a student
@@ -447,19 +448,20 @@ namespace Labb3
         //method to show the amount of teachers per department
         public static void ShowTeachersPerDepartment()
         {
-            using var context = new SveaSchoolDBContext(); //connect with database
+            using var context = new SveaSchoolDBContext();//connect with database
 
             Console.Clear();
 
-            var departments = context.Departments.ToList();
+            var departments = context.Departments.ToList(); //store a list of all the departments in variable "departments"
 
             Console.WriteLine("Teachers per department:");
 
-            foreach (var department in departments)
+            foreach (var department in departments) //loop through all departments
             {
-                int teacherCount = context.Staff.Count(staff =>
-                    staff.DepartmentId == department.DepartmentId &&
-                    staff.RoleId == 1);
+                var teacherCount = context.Staff
+                    .Where(staff => staff.DepartmentId == department.DepartmentId //check for each teacher which department they belong to
+                                 && staff.RoleId == 1) // + check if they are a teacher
+                    .Count(); //count the amount of staff who fulfill the above mentioned requirements
 
                 Console.WriteLine($"{department.Department1}: {teacherCount} teachers");
             }
@@ -470,6 +472,42 @@ namespace Labb3
 
 
         //----------methods for case 7: Show all student information----------//
+
+
+
+
+
+        //----------methods for case 8: Show all active courses----------//
+        public static void ShowActiveCourses()
+        {
+            using var context = new SveaSchoolDBContext();//connect with database
+
+            Console.Clear();
+
+            //make a list of all the active courses
+            var activeCourses = context.Courses
+                .Where(course => course.IsActive == true)
+                .ToList();
+
+            Console.WriteLine("Active courses:");
+
+            foreach (var course in activeCourses) //loop through all active courses
+            {
+                Console.WriteLine($"{course.CourseId}: {course.CourseName}"); //write out courseId and coursename of the active courses
+            }
+
+            Console.ReadKey();
+            Console.Clear();
+        }
+
+
+        //----------methods for case 9: Grade a student----------//
+
+
+
+
+
+
 
 
 
