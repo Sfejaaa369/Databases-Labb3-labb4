@@ -53,6 +53,7 @@ namespace Labb3
                             break;
 
                         case 7: //Show all student information
+                            ShowAllStudentInformation();
                             break;
 
                         case 8: //Show all active courses
@@ -243,7 +244,7 @@ namespace Labb3
             //we have already checked if the classId is valid in GetClassChoice method
             var chosenClass = context.Classes
                 .First(currentClass => currentClass.ClassId == classId);
-            
+
             Console.Clear();
             Console.WriteLine($"Students in class {chosenClass.ClassName}, ordered by {sortChoice} name:\n");
 
@@ -472,21 +473,129 @@ namespace Labb3
 
 
         //----------methods for case 7: Show all student information----------//
-        //Visa information om alla studenter: Vilken klass varje student tillhör samt deras kurser och vilka betyg de har i varje kurs.
-
-        public static void ShowStudentInformation()
+        public static void ShowAllStudentInformation()
         {
+            using var context = new SveaSchoolDBContext(); //connect with database
 
+            Console.Clear();
+
+            var students = context.Students.ToList(); //store a list of all the students in variable "students"
+
+            foreach (var student in students) //loop through all students
+            {
+                //write out each student's name
+                ShowStudentName(student);
+
+                //show the student's class
+                ShowStudentClass(student);
+
+                //show the student's courses and grades
+                ShowStudentCoursesWithGrades(student);
+
+                //add whitespace between each student
+                Console.WriteLine();
+            }
+
+            Console.ReadKey();
+            Console.Clear();
         }
 
 
+        //method to show name per student
+        public static void ShowStudentName(Student student)
+        {
+            Console.WriteLine($"Name: {student.FirstName} {student.LastName}");
+        }
 
 
+        //method to show which class the student belongs to
+        public static void ShowStudentClass(Student student)
+        {
+            using var context = new SveaSchoolDBContext(); //connect with database
+
+            //get each student's class
+            var studentClass = context.Classes
+                .FirstOrDefault(currentClass => currentClass.ClassId == student.ClassId);
+
+            //check if student is connected to a class and write out class name or not found
+            if (studentClass != null)
+            {
+                Console.WriteLine($"Class: {studentClass.ClassName}");
+            }
+            else
+            {
+                Console.WriteLine("Class: Not assigned");
+            }
+        }
 
 
+        //method to show all courses the student is enrolled in
+        public static void ShowStudentCoursesWithGrades(Student student)
+        {
+            using var context = new SveaSchoolDBContext(); //connect with database
+
+            //get all courses the student is enrolled in
+            var studentRegistrations = context.CourseRegistrations
+                .Where(registration => registration.StudentId == student.StudentId)
+                .ToList();
+
+            //check if student is registered for any courses
+            if (studentRegistrations.Count == 0)
+            {
+                Console.WriteLine("Courses: No courses registered");
+            }
+
+            foreach (var registration in studentRegistrations)
+            {
+                var course = context.Courses
+                    .FirstOrDefault(currentCourse => currentCourse.CourseId == registration.CourseId);
+
+                //check if student is connected to courses and write out course name or not found
+                if (course != null)
+                {
+                    Console.WriteLine($"Course: {course.CourseName}");
+                }
+                else
+                {
+                    Console.WriteLine("Course: Not found");
+                }
+
+                //show the student's grade for this course
+                ShowStudentGrade(student, registration);
+            }
+        }
 
 
+        //method to show the student's grade for a specific course
+        public static void ShowStudentGrade(Student student, CourseRegistration registration)
+        {
+            using var context = new SveaSchoolDBContext(); //connect with database
 
+            //get the student's grade for the current course
+            var gradeRecord = context.GradeRecords
+                .FirstOrDefault(record => record.StudentId == student.StudentId
+                                && record.CourseId == registration.CourseId);
+
+            //check if a grade exists and write out the grade or not found
+            if (gradeRecord != null)
+            {
+                var grade = context.Grades
+                    .FirstOrDefault(currentGrade => currentGrade.GradeId == gradeRecord.GradeId);
+
+                if (grade != null)
+                {
+                    Console.WriteLine($"Grade: {grade.Grade1}");
+                }
+                else
+                {
+                    Console.WriteLine("Grade: Not found");
+                }
+            }
+            else
+            {
+                Console.WriteLine("Grade: Not assigned");
+            }
+        }
 
 
         //----------methods for case 8: Show all active courses----------//
