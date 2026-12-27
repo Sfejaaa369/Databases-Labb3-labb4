@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Internal;
 using Microsoft.Identity.Client.NativeInterop;
 using System.Data.Common;
 using System.Diagnostics;
+using System.Linq.Expressions;
 
 namespace Labb3
 {
@@ -629,30 +630,41 @@ namespace Labb3
 
         public static void GradeStudent()
         {
-            int studentId = GetStudentChoice(); //let the user select a student
-            int courseId = GetCourseChoice(studentId); //let the user select a course
-
-            //if student is not registered for any courses, go back to main menu as no grades can be given
-            if (courseId == 0)
+            try //try saving the grade
             {
-                Console.ReadKey();
-                Console.Clear();
-                return;
+                int studentId = GetStudentChoice(); //let the user select a student
+                int courseId = GetCourseChoice(studentId); //let the user select a course
+
+                //if student is not registered for any courses, go back to main menu as no grades can be given
+                if (courseId == 0)
+                {
+                    Console.ReadKey();
+                    Console.Clear();
+                    return;
+                }
+
+                //check if student already has a grade for this course
+                if (CheckIfGradeExists(studentId, courseId))
+                {
+                    Console.WriteLine("This student already has a grade for the selected course.");
+
+                    Console.ReadKey();
+                    Console.Clear();
+                    return;
+                }
+
+                int gradeId = GetGradeChoice(); //let the user select a grade
+                int staffId = GetTeacherChoice(); //let the user select the teacher ID who gives the grade (is needed to save the graderecord in database)
+                SaveStudentGrade(studentId, courseId, gradeId, staffId); //save the grade to the database
             }
 
-            //check if student already has a grade for this course
-            if (CheckIfGradeExists(studentId, courseId))
+            catch (Exception ex) //in case we cannot save the grade
             {
-                Console.WriteLine("This student already has a grade for the selected course.");
-
-                Console.ReadKey();
-                Console.Clear();
-                return;
+                    Console.WriteLine($"An error occurred while grading the student: {ex.Message}");
             }
 
-            int gradeId = GetGradeChoice(); //let the user select a grade
-            int staffId = GetTeacherChoice(); //let the user select the teacher ID who gives the grade (is needed to save the graderecord in database)
-            SaveStudentGrade(studentId, courseId, gradeId, staffId); //save the grade to the database
+            Console.ReadKey();
+            Console.Clear();
         }
 
         //method to get the student ID choice
