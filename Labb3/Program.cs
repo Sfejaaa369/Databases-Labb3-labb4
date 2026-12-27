@@ -2,7 +2,9 @@
 using Labb3.Models;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore.Metadata.Internal;
+using Microsoft.Identity.Client.NativeInterop;
 using System.Data.Common;
+using System.Diagnostics;
 
 namespace Labb3
 {
@@ -61,6 +63,7 @@ namespace Labb3
                             break;
 
                         case 9: //Grade a student
+                            GradeStudent();
                             break;
 
                         case 0: //end program
@@ -504,7 +507,7 @@ namespace Labb3
         //method to show name per student
         public static void ShowStudentName(Student student)
         {
-            Console.WriteLine($"Name: {student.FirstName} {student.LastName}");
+            Console.WriteLine($"{student.StudentId}: {student.FirstName} {student.LastName}");
         }
 
 
@@ -539,7 +542,7 @@ namespace Labb3
                 .Where(registration => registration.StudentId == student.StudentId)
                 .ToList();
 
-            //check if student is registered for any courses
+            //check if student is registered for any courses and if not, write out message
             if (studentRegistrations.Count == 0)
             {
                 Console.WriteLine("Courses: No courses registered");
@@ -624,13 +627,181 @@ namespace Labb3
 
         //----------methods for case 9: Grade a student----------//
 
+        public static void GradeStudent()
+        {
+            int studentId = GetStudentChoice(); //let the user select a student
+            int courseId = GetCourseChoice(studentId); //let the user select a course
+
+            //if student is not registered for any courses, go back to main menu as no grades can be given
+            if (courseId == 0)
+            {
+                Console.ReadKey();
+                Console.Clear();
+                return;
+            }
+
+            //check if student already has a grade for this course
+            if (CheckIfGradeExists(studentId, courseId))
+            {
+                Console.WriteLine("This student already has a grade for the selected course.");
+
+                Console.ReadKey();
+                Console.Clear();
+                return;
+            }
+
+            int gradeId = GetGradeChoice(); //let the user select a grade
+            int staffId = GetTeacherChoice(); //let the user select the teacher ID who gives the grade (is needed to save the graderecord in database)
+            SaveStudentGrade(studentId, courseId, gradeId, staffId); //save the grade to the database
+        }
+
+        //method to get the student ID choice
+        public static int GetStudentChoice()
+        {
+            using var context = new SveaSchoolDBContext();//connect with database
+
+            Console.Clear();
+
+            var students = context.Students.ToList(); //store a list of all the students in variable "students"
+
+            //show all student names
+            foreach (var student in students)
+            {
+                ShowStudentName(student);
+            }
+
+            //validate that user input is a valid studentId via separate validation method
+            int studentId = ValidateStudentId("Choose a student to grade. Please enter their student ID number: ");
+
+            return studentId;
+        }
 
 
+        //method for letting the user choose a course to grade
+        public static int GetCourseChoice(int studentId)
+        {
+            using var context = new SveaSchoolDBContext(); //connect with database
+
+            Console.Clear();
+
+            //get all course registrations belonging to the chosen student
+            var studentRegistrations = context.CourseRegistrations
+                .Where(registration => registration.StudentId == studentId)
+                .ToList();
+
+            //check if student is registered for any courses
+            if (studentRegistrations.Count == 0)
+            {
+                Console.WriteLine("This student is not registered for any courses.");
+                return 0;
+            }
+
+            foreach (var registration in studentRegistrations)
+            {
+                //get the course connected to the registration
+                var course = context.Courses
+                    .FirstOrDefault(currentCourse => currentCourse.CourseId == registration.CourseId);
+
+                if (course != null)
+                {
+                    Console.WriteLine($"{course.CourseId}: {course.CourseName}");
+                }
+            }
+
+            int courseId = ValidateCourseId(studentId, "Choose a course to grade. Please enter the course ID number:");
+
+            return courseId;
+        }
+
+        //method to get the grade they wish to give
+        public static int GetGradeChoice()
+        {
+            using var context = new SveaSchoolDBContext(); //connect with database
+
+            var grades = context.Grades.ToList(); //create list with all grades
+
+            //show all grades with their gradeId
+            foreach (var grade in grades)
+            {
+                Console.WriteLine($"{grade.GradeId}: {grade.Grade1}");
+            }
+
+            //ask user which grade they wish to use & validate the user input
+            int gradeId = ValidateGradeId("Choose a grade to give. Please enter the grade ID number:");
+
+            return gradeId;
+        }
+
+        //method for getting the teacher ID, as this is needed to save a graderecord in the database
+        public static int GetTeacherChoice()
+        {
+            using var context = new SveaSchoolDBContext();
+
+            // Get all staff members who are teachers
+            var teachers = context.Staff
+                .Where(staff => staff.Role.Role1 == "Teacher")
+                .ToList();
+
+            foreach (var teacher in teachers)
+            {
+                Console.WriteLine($"{teacher.StaffId}: {teacher.FirstName} {teacher.LastName}");
+            }
+
+            // Validate the selected teacher ID
+            int staffId = ValidateTeacherId("Choose the teacher assigning the grade. Enter their staff ID:");
+
+            return staffId;
+        }
 
 
+        //method for saving the student's grade in the database
+        public static void SaveStudentGrade(int studentId, int courseId, int gradeId, int staffId)
+        {
+            using var context = new SveaSchoolDBContext(); //connect with database
+
+            //create new graderecord object with the input given by the user
+            var newGradeRecord = new GradeRecord
+            {
+                StudentId = studentId,
+                CourseId = courseId,
+                GradeId = gradeId,
+                StaffId = staffId
+            };
+
+            //save the changes into the database
+            context.GradeRecords.Add(newGradeRecord);
+            context.SaveChanges();
+
+            //get student grade info
+            var student = context.Students
+                .First(student => student.StudentId == studentId);
+
+            var course = context.Courses
+                .First(course => course.CourseId == courseId);
+
+            var grade = context.Grades
+                .First(grade => grade.GradeId == gradeId);
+
+            //confirmation message that the student grade info was added
+            Console.WriteLine($"You successfully graded the student: {student.FirstName} {student.LastName} " +
+                $"with grade {grade.Grade1} for the course: {course.CourseName}");
+
+            Console.ReadKey();
+            Console.Clear();
+        }
 
 
+        //method to check if a student already has a grade for the chosen course
+        public static bool CheckIfGradeExists(int studentId, int courseId)
+        {
+            using var context = new SveaSchoolDBContext();
 
+            bool gradeExists = context.GradeRecords
+                .Any(record => record.StudentId == studentId
+                            && record.CourseId == courseId);
+
+            return gradeExists;
+        }
 
         //----------methods for validating----------//
 
@@ -653,27 +824,131 @@ namespace Labb3
             return userInput; //if something is filled in, return user input
         }
 
-
-        //method for validating roleId input
-        public static int ValidateRoleId(string inputQuestion)
+        //method for validating integer input
+        public static int ValidateIntInput(string inputQuestion)
         {
-            using var context = new SveaSchoolDBContext(); //connect to database
-
             while (true)
             {
                 Console.WriteLine(inputQuestion);
                 string userInput = Console.ReadLine();
 
-                if (int.TryParse(userInput, out int roleId)) //if user input is a number
+                if (int.TryParse(userInput, out int number))
                 {
-                    //check if roleId exists in the database
-                    bool roleExists = context.Roles
-                        .Any(role => role.RoleId == roleId);
+                    return number;
+                }
 
-                    if (roleExists)
-                    {
-                        return roleId;
-                    }
+                Console.WriteLine("Invalid input. Please enter a number.");
+            }
+        }
+
+        //method for validating studentId
+        public static int ValidateStudentId(string inputQuestion)
+        {
+            using var context = new SveaSchoolDBContext(); //connect with database
+
+            while (true)
+            {
+                int studentId = ValidateIntInput(inputQuestion);
+
+                //check if studentId exists in the database
+                bool studentExists = context.Students
+                    .Any(student => student.StudentId == studentId);
+
+                if (studentExists)
+                {
+                    return studentId;
+                }
+
+                Console.WriteLine("Invalid student ID. Please try again.");
+            }
+        }
+
+        //method for validating courseId
+        public static int ValidateCourseId(int studentId, string inputQuestion)
+        {
+            using var context = new SveaSchoolDBContext(); //connect with database
+
+            while (true)
+            {
+                int courseId = ValidateIntInput(inputQuestion);
+
+                //check if the student is registered for the chosen course
+                bool courseExists = context.CourseRegistrations
+                    .Any(registration => registration.StudentId == studentId
+                                      && registration.CourseId == courseId);
+
+                if (courseExists)
+                {
+                    return courseId;
+                }
+
+                Console.WriteLine("Invalid course ID. Please try again.");
+            }
+        }
+
+
+        //method for validating gradeId
+        public static int ValidateGradeId(string inputQuestion)
+        {
+            using var context = new SveaSchoolDBContext(); //connect with database
+
+            while (true)
+            {
+                int gradeId = ValidateIntInput(inputQuestion);
+
+                //check if gradeId exists in the database
+                bool gradeExists = context.Grades
+                    .Any(grade => grade.GradeId == gradeId);
+
+                if (gradeExists)
+                {
+                    return gradeId;
+                }
+
+                Console.WriteLine("Invalid grade ID. Please try again.");
+            }
+        }
+
+        //method for validating teacherId
+        public static int ValidateTeacherId(string inputQuestion)
+        {
+            using var context = new SveaSchoolDBContext(); //connect with database
+
+            while (true)
+            {
+                int staffId = ValidateIntInput(inputQuestion);
+
+                //check if teacherId exists in the database & if the ID belongs to a teacher, not to other type of staff
+                bool teacherExists = context.Staff
+                    .Any(staff => staff.StaffId == staffId
+                           && staff.Role.Role1 == "Teacher");
+
+                if (teacherExists)
+                {
+                    return staffId;
+                }
+
+                Console.WriteLine("Invalid staff ID. Please try again.");
+            }
+        }
+
+
+        //method for validating roleId
+        public static int ValidateRoleId(string inputQuestion)
+        {
+            using var context = new SveaSchoolDBContext(); //connect with database
+
+            while (true)
+            {
+                int roleId = ValidateIntInput(inputQuestion);
+
+                //check if roleId exists in the database
+                bool roleExists = context.Roles
+                    .Any(role => role.RoleId == roleId);
+
+                if (roleExists)
+                {
+                    return roleId;
                 }
 
                 Console.WriteLine("Invalid role ID. Please try again.");
